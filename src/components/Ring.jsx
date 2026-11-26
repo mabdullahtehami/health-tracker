@@ -5,6 +5,7 @@ export default function Ring({
   size = 130,
   stroke = 12,
   color = 'var(--accent)',
+  track = 'rgba(255,255,255,0.25)',
   children,
 }) {
   const pct = max > 0 ? Math.min(1, value / max) : 0
@@ -19,7 +20,7 @@ export default function Ring({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="rgba(255,255,255,0.25)"
+          stroke={track}
           strokeWidth={stroke}
         />
         <circle

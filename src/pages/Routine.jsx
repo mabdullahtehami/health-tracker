@@ -22,10 +22,48 @@ function messageFor(done, total) {
   return MESSAGES[0]
 }
 
+const PHASES = ['Inhale', 'Hold', 'Exhale', 'Hold']
+
 export default function Routine() {
   const [data, setData] = useState(null)
   const [newHabit, setNewHabit] = useState('')
+  const [running, setRunning] = useState(false)
+  const [phase, setPhase] = useState(0)
+  const [secondsLeft, setSecondsLeft] = useState(4)
+  const [elapsed, setElapsed] = useState(0)
   const toast = useToast()
+
+  function toggleBreathing() {
+    if (running) {
+      setRunning(false)
+      return
+    }
+    setPhase(0)
+    setSecondsLeft(4)
+    setElapsed(0)
+    setRunning(true)
+  }
+
+  useEffect(() => {
+    if (!running) return
+    const id = setInterval(() => {
+      setElapsed((e) => {
+        if (e + 1 >= 60) {
+          setRunning(false)
+          toast('Breathing session complete — well done! 🧘')
+          return 0
+        }
+        return e + 1
+      })
+      setSecondsLeft((s) => {
+        if (s > 1) return s - 1
+        setPhase((p) => (p + 1) % 4)
+        return 4
+      })
+    }, 1000)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running])
 
   function load() {
     api.get(`/routine?date=${today()}`).then(setData).catch(() => {})
@@ -162,6 +200,38 @@ export default function Routine() {
           <div className="field" style={{ justifyContent: 'end' }}>
             <button className="btn" onClick={addHabit}>
               <Plus size={16} /> Add habit
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ---- mindful minute (breathing) ---- */}
+      <div className="section card">
+        <div className="card-title">Mindful minute</div>
+        <div className="card-sub">
+          Box breathing: 4s in → 4s hold → 4s out → 4s hold — calms the
+          nervous system in 60 seconds
+        </div>
+
+        <div className="breath-wrap">
+          <div className={'breath-circle' + (running ? ' running' : '')}>
+            <span className="breath-phase">
+              {running ? PHASES[phase] : 'Ready'}
+            </span>
+            <small>{running ? `${secondsLeft}s` : '60s'}</small>
+          </div>
+
+          <div className="breath-side">
+            <p className="text-muted">
+              {running
+                ? 'Follow the circle — expand as you breathe in, shrink as you breathe out.'
+                : 'Feeling stressed? One minute of guided breathing lowers stress and improves focus.'}
+            </p>
+            <button
+              className={'btn' + (running ? ' secondary' : '')}
+              onClick={toggleBreathing}
+            >
+              {running ? 'Stop session' : 'Start breathing'}
             </button>
           </div>
         </div>

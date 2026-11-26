@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from data import FOODS, WORKOUTS
-from services import build_plan, calculate, steps_metrics
+from services import build_plan, calculate, health_score, hr_zone, readiness, steps_metrics
 from store import load_db, next_id, save_db
 
 app = FastAPI(title="FitPulse API", version="1.0.0")
@@ -158,11 +158,34 @@ def summary(date: str = Query(default=None)):
 
     weights = sorted(db["weight"], key=lambda w: w["date"])
 
+    # insights (Google-Health-style)
+    sleeps = sorted(db["sleep"], key=lambda s: s["date"])
+    last_sleep = sleeps[-1] if sleeps else None
+    done_routine = len(db["routine"].get(date, []))
+    hr_entries = sorted(
+        [v for v in db["vitals"] if v["type"] == "heart_rate"],
+        key=lambda v: v["date"],
+    )
+    score = health_score(
+        steps=steps,
+        step_goal=profile.get("step_goal", 10000),
+        calories_in=sum(m["calories"] for m in meals),
+        target_calories=profile.get("calorie_target", 2000),
+        water_ml=int(db["water"].get(date, 0)),
+        water_goal_ml=profile.get("water_goal_ml", 2500),
+        workout_minutes=sum(w["minutes"] for w in logs),
+        sleep_hours=last_sleep["hours"] if last_sleep else None,
+        routine_done=done_routine,
+        routine_total=len(db["habits"]),
+    )
+
     return {
         "date": date,
         "target_calories": profile.get("calorie_target", 2000),
         "step_goal": profile.get("step_goal", 10000),
         "water_goal_ml": profile.get("water_goal_ml", 2500),
+        "health_score": score,
+        "heart_rate": hr_entries[-1]["value"] if hr_entries else None,
         "macro_targets": {
             "protein_g": macros["protein_g"],
             "carbs_g": macros["carbs_g"],
@@ -430,10 +453,24 @@ def delete_habit(habit_id: int):
 def list_sleep(days: int = 14):
     db = load_db()
     cutoff = (date_type.today() - __import__("datetime").timedelta(days=days - 1)).isoformat()
-    return sorted(
+    entries = sorted(
         [s for s in db["sleep"] if s["date"] >= cutoff],
         key=lambda s: s["date"],
     )
+
+    # readiness = last night + yesterday's training load
+    last_sleep = sorted(db["sleep"], key=lambda s: s["date"])[-1] if db["sleep"] else None
+    yesterday = (date_type.today() - __import__("datetime").timedelta(days=1)).isoformat()
+    yesterday_minutes = sum(
+        w["minutes"] for w in db["workout_logs"] if w["date"] == yesterday
+    )
+    ready = readiness(
+        last_sleep["hours"] if last_sleep else None,
+        last_sleep["quality"] if last_sleep else None,
+        yesterday_minutes,
+    )
+
+    return {"entries": entries, "readiness": ready}
 
 
 @app.post("/api/sleep")
@@ -496,6 +533,13 @@ def delete_vital(entry_id: int):
         raise HTTPException(404, "Vital entry not found")
     save_db(db)
     return {"ok": True}
+
+
+@app.get("/api/hr-zones")
+def get_hr_zones(hr: float = 70):
+    """Zone analysis for a heart-rate value, based on the user's age."""
+    profile = load_db()["profile"]
+    return hr_zone(hr, profile.get("age", 25))
 
 
 # ---------------- data management ----------------

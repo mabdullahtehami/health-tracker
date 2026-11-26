@@ -34,6 +34,20 @@ const STROKE = {
   oxygen: '#0d9488',
 }
 
+const ZONE_HEX = {
+  blue: '#2563eb',
+  green: '#16a34a',
+  orange: '#ea8a03',
+  purple: '#7c3aed',
+}
+
+const ZONE_BG = {
+  blue: '#e6efff',
+  green: '#e7f7ed',
+  orange: '#fdf1de',
+  purple: '#f1e9fe',
+}
+
 function classify(type, value, value2) {
   if (type === 'heart_rate') {
     if (value < 60) return { label: 'Low', color: 'blue' }
@@ -57,6 +71,7 @@ function classify(type, value, value2) {
 export default function Vitals() {
   const [type, setType] = useState('heart_rate')
   const [entries, setEntries] = useState([])
+  const [hrInfo, setHrInfo] = useState(null)
   const [form, setForm] = useState({
     date: today(),
     value: '',
@@ -75,6 +90,19 @@ export default function Vitals() {
     load(type)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type])
+
+  // zone analysis for heart rate
+  useEffect(() => {
+    if (type === 'heart_rate' && entries.length) {
+      const latest = entries[entries.length - 1]
+      api
+        .get(`/hr-zones?hr=${latest.value}`)
+        .then(setHrInfo)
+        .catch(() => setHrInfo(null))
+    } else {
+      setHrInfo(null)
+    }
+  }, [type, entries])
 
   async function save() {
     try {
@@ -190,6 +218,55 @@ export default function Vitals() {
           )}
         </div>
       </div>
+
+      {/* ---- heart-rate zones ---- */}
+      {type === 'heart_rate' && hrInfo && (
+        <div className="section card">
+          <div className="card-title">Heart rate zones</div>
+          <div className="card-sub">
+            Your latest reading is {hrInfo.pct}% of max HR ({hrInfo.max_hr}{' '}
+            bpm = 220 − age)
+          </div>
+
+          <div className="zone-bar">
+            {hrInfo.zones.map((z) => {
+              const active = z.name === hrInfo.zone
+              return (
+                <div
+                  key={z.name}
+                  className={'zone' + (active ? ' active' : '')}
+                  style={{
+                    flexGrow: z.to - z.from,
+                    '--zone': ZONE_HEX[z.color],
+                    '--zone-bg': ZONE_BG[z.color],
+                  }}
+                >
+                  <b>{z.name}</b>
+                  <small>
+                    {z.from}–{z.to > 100 ? '100' : z.to}%
+                  </small>
+                </div>
+              )
+            })}
+            <div
+              className="zone-marker"
+              style={{ left: `${Math.min(98, Math.max(2, hrInfo.pct))}%` }}
+            >
+              ♥ {hrInfo.hr}
+            </div>
+          </div>
+
+          <p className="text-muted" style={{ marginTop: 30 }}>
+            {hrInfo.zone === 'Fat burn'
+              ? '🔥 Ideal zone for burning fat efficiently.'
+              : hrInfo.zone === 'Cardio'
+                ? '❤️ Great cardiovascular training zone.'
+                : hrInfo.zone === 'Peak'
+                  ? '⚡ Short bursts only — recovery needed.'
+                  : '🚶 Easy zone — recovery, warm-up or rest day.'}
+          </p>
+        </div>
+      )}
 
       <div className="section grid grid-2">
         {/* ---- log ---- */}

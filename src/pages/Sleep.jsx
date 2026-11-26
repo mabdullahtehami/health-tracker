@@ -19,11 +19,14 @@ import {
 import { api, shortDay, today } from '../api.js'
 import StatCard from '../components/StatCard.jsx'
 import CountUp from '../components/CountUp.jsx'
+import Ring from '../components/Ring.jsx'
+import ProgressBar from '../components/ProgressBar.jsx'
 import Empty from '../components/Empty.jsx'
 import { useToast } from '../components/Toast.jsx'
 
 export default function Sleep() {
   const [entries, setEntries] = useState([])
+  const [readiness, setReadiness] = useState(null)
   const [hours, setHours] = useState('7.5')
   const [quality, setQuality] = useState(4)
   const [date, setDate] = useState(today())
@@ -31,7 +34,13 @@ export default function Sleep() {
   const toast = useToast()
 
   function load() {
-    api.get('/sleep?days=14').then(setEntries).catch((e) => setError(e.message))
+    api
+      .get('/sleep?days=14')
+      .then((d) => {
+        setEntries(d.entries)
+        setReadiness(d.readiness)
+      })
+      .catch((e) => setError(e.message))
   }
 
   useEffect(() => {
@@ -116,46 +125,99 @@ export default function Sleep() {
         />
       </div>
 
-      {/* ---- chart ---- */}
-      <div className="section card">
-        <div className="card-title">Last 14 nights</div>
-        <div className="card-sub">Hours slept per night</div>
-        {entries.length < 2 ? (
-          <Empty
-            icon={Moon}
-            title="Not enough data"
-            hint="Log at least 2 nights to see your sleep chart."
-          />
-        ) : (
-          <div style={{ height: 250 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={entries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#eef1f8" />
-                <XAxis dataKey="date" tickFormatter={shortDay} fontSize={12} />
-                <YAxis fontSize={12} domain={[0, 12]} unit="h" />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 10,
-                    border: '1px solid #e7eaf3',
-                    fontSize: 13,
-                  }}
-                />
-                <ReferenceLine
-                  y={8}
-                  stroke="#16a34a"
-                  strokeDasharray="5 4"
-                  label={{ value: '8h goal', fontSize: 11, fill: '#16a34a' }}
-                />
-                <Bar
-                  dataKey="hours"
-                  name="Hours"
-                  fill="#7c3aed"
-                  radius={[6, 6, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+      {/* ---- chart + readiness ---- */}
+      <div className="section grid grid-2">
+        <div className="card">
+          <div className="card-title">Last 14 nights</div>
+          <div className="card-sub">Hours slept per night</div>
+          {entries.length < 2 ? (
+            <Empty
+              icon={Moon}
+              title="Not enough data"
+              hint="Log at least 2 nights to see your sleep chart."
+            />
+          ) : (
+            <div style={{ height: 250 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={entries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#eef1f8" />
+                  <XAxis dataKey="date" tickFormatter={shortDay} fontSize={12} />
+                  <YAxis fontSize={12} domain={[0, 12]} unit="h" />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 10,
+                      border: '1px solid #e7eaf3',
+                      fontSize: 13,
+                    }}
+                  />
+                  <ReferenceLine
+                    y={8}
+                    stroke="#16a34a"
+                    strokeDasharray="5 4"
+                    label={{ value: '8h goal', fontSize: 11, fill: '#16a34a' }}
+                  />
+                  <Bar
+                    dataKey="hours"
+                    name="Hours"
+                    fill="#7c3aed"
+                    radius={[6, 6, 0, 0]}
+                    animationDuration={900}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        {/* ---- readiness (recovery) ---- */}
+        <div className="card">
+          <div className="card-title">Readiness</div>
+          <div className="card-sub">How recovered you are for today</div>
+
+          {!readiness || readiness.score === null ? (
+            <Empty
+              icon={Moon}
+              title="No sleep logged yet"
+              hint="Log last night's sleep to unlock your readiness score."
+            />
+          ) : (
+            <>
+              <div className="score-row">
+                <Ring
+                  value={readiness.score}
+                  max={100}
+                  size={110}
+                  color={
+                    { Excellent: '#16a34a', Good: '#2563eb', Fair: '#ea8a03', 'Needs care': '#e5484d' }[
+                      readiness.label
+                    ] || '#2563eb'
+                  }
+                  track="#eef1f8"
+                >
+                  <strong style={{ fontSize: 30 }}>{readiness.score}</strong>
+                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                    /100
+                  </span>
+                </Ring>
+                <span className={`badge ${readiness.color}`}>
+                  {readiness.label}
+                </span>
+              </div>
+
+              {readiness.factors.map((f) => (
+                <div key={f.label} style={{ marginTop: 12 }}>
+                  <div className="macro-row">
+                    <span>{f.label}</span>
+                    <b>
+                      {f.points}/{f.max}
+                    </b>
+                  </div>
+                  <ProgressBar value={f.points} max={f.max} />
+                </div>
+              ))}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="section grid grid-2">

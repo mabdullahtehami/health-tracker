@@ -5,18 +5,26 @@ with smooth Google-Health-style animations.
 
 ## Features
 
-- **Dashboard** — greeting hero with animated calorie ring, count-up stats, water tracker,
+- **Dashboard** — greeting hero with animated calorie ring, count-up stats, **Health Score (0–100)**,
+  **smartwatch-style widget** (live time + activity rings + heart rate), water tracker,
   7-day calories & steps charts, today's targets
 - **Diet Planner** — smart meal plan generator (lose / maintain / gain), 50+ food library
   search, daily food log with protein / carbs / fat macros
 - **Workouts** — 19 pre-built sessions (Cardio, Strength, HIIT, Yoga, Flexibility),
   category filters, one-tap logging
 - **Steps & Walk** — step logging, distance & calories, weekly chart, goal setting
-- **Sleep** — night logging with quality rating, 14-night chart, averages
-- **Daily Routine** — habit checklist with streaks and daily progress ring
+- **Sleep** — night logging with quality rating, 14-night chart, **Readiness / recovery score**
+- **Daily Routine** — habit checklist with streaks, daily progress ring,
+  **guided breathing exercise** (mindful minute)
 - **Vitals** — heart rate, blood pressure, blood sugar, oxygen with trend charts
+  and **HR zone analysis** (warm-up / fat burn / cardio / peak)
 - **Progress** — BMI / BMR / TDEE calculator, calorie & macro targets, weight trend chart
 - **Settings** — profile & goals, JSON backup export, full data reset
+
+## Install as an app (PWA)
+
+Open the site on a phone → browser menu → **“Add to Home Screen”** — FitPulse installs
+with its own icon and runs full-screen (manifest + service worker included).
 
 ## Project structure
 

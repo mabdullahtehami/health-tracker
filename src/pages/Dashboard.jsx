@@ -25,6 +25,7 @@ import StatCard from '../components/StatCard.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
 import Ring from '../components/Ring.jsx'
 import CountUp from '../components/CountUp.jsx'
+import WatchWidget from '../components/WatchWidget.jsx'
 import Empty from '../components/Empty.jsx'
 
 const chartTip = {
@@ -34,6 +35,8 @@ const chartTip = {
     fontSize: 13,
   },
 }
+
+const SCORE_COLORS = ['#16a34a', '#2563eb', '#ea8a03', '#e5484d']
 
 function greeting() {
   const h = new Date().getHours()
@@ -233,6 +236,67 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
         </div>
+      </div>
+
+      {/* ---- health score + watch ---- */}
+      <div className="grid grid-2 section">
+        <div className="card">
+          <div className="card-title">Health score</div>
+          <div className="card-sub">
+            Based on today's activity, sleep, hydration & habits
+          </div>
+
+          <div className="score-row">
+            <Ring
+              value={data.health_score.score}
+              max={100}
+              size={110}
+              color={
+                SCORE_COLORS[
+                  { Excellent: 0, Good: 1, Fair: 2, 'Needs care': 3 }[
+                    data.health_score.label
+                  ] ?? 1
+                ]
+              }
+              track="#eef1f8"
+            >
+              <strong style={{ fontSize: 30 }}>
+                {data.health_score.score}
+              </strong>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                /100
+              </span>
+            </Ring>
+            <div>
+              <span className={`badge ${data.health_score.color}`}>
+                {data.health_score.label}
+              </span>
+              <p className="text-muted" style={{ marginTop: 10 }}>
+                {data.health_score.score >= 70
+                  ? 'You are on the right track — keep it up! 🎯'
+                  : 'Small steps today, big results tomorrow 💪'}
+              </p>
+            </div>
+          </div>
+
+          {data.health_score.components.map((c, i) => (
+            <div key={c.label} style={{ marginTop: 12 }}>
+              <div className="macro-row">
+                <span>{c.label}</span>
+                <b>
+                  {c.points}/{c.max}
+                </b>
+              </div>
+              <ProgressBar
+                value={c.points}
+                max={c.max}
+                color={SCORE_COLORS[i % SCORE_COLORS.length]}
+              />
+            </div>
+          ))}
+        </div>
+
+        <WatchWidget data={data} />
       </div>
 
       {/* ---- daily targets + water ---- */}
