@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { api, today } from '../api.js'
 import Empty from '../components/Empty.jsx'
+import { useToast } from '../components/Toast.jsx'
 
 const COLORS = {
   Cardio: 'orange',
@@ -22,6 +23,7 @@ export default function Workouts() {
   const [logs, setLogs] = useState([])
   const [category, setCategory] = useState('All')
   const [error, setError] = useState('')
+  const toast = useToast()
 
   function loadLogs() {
     api.get(`/workout-logs?date=${today()}`).then(setLogs).catch(() => {})
@@ -54,6 +56,7 @@ export default function Workouts() {
       calories: w.calories,
     })
     loadLogs()
+    toast(`${w.name} logged — ${w.calories} kcal burned 🔥`)
   }
 
   async function removeLog(id) {

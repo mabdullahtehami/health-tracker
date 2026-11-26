@@ -10,6 +10,7 @@ import { api, today } from '../api.js'
 import StatCard from '../components/StatCard.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
 import Empty from '../components/Empty.jsx'
+import { useToast } from '../components/Toast.jsx'
 
 const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack']
 
@@ -40,6 +41,7 @@ export default function Diet() {
   const [results, setResults] = useState([])
   const [mealType, setMealType] = useState(guessMealType())
   const [error, setError] = useState('')
+  const toast = useToast()
 
   function load() {
     api.get(`/meals?date=${date}`).then(setMeals).catch(() => {})
@@ -98,6 +100,7 @@ export default function Diet() {
         goal,
       })
       setPlan(res)
+      toast('Fresh meal plan generated 🍽️', 'info')
     } catch (e) {
       setError(e.message)
     } finally {
@@ -117,6 +120,7 @@ export default function Diet() {
       fat: item.fat,
     })
     setMeals(await api.get(`/meals?date=${date}`))
+    toast(`${item.name} added to ${meal}`)
   }
 
   async function logFood(food) {

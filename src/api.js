@@ -29,23 +29,3 @@ export function shortDay(iso) {
   const d = new Date(iso + 'T00:00:00')
   return d.toLocaleDateString('en-US', { weekday: 'short' })
 }
-
-export function niceDate(iso) {
-  const d = new Date(iso + 'T00:00:00')
-  return d.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  })
-}
-
-/** Last `n` days as ISO date strings, oldest first. */
-export function lastDays(n) {
-  const out = []
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    out.push(d.toISOString().slice(0, 10))
-  }
-  return out
-}

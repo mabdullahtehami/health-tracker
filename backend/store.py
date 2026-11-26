@@ -23,7 +23,20 @@ DEFAULT = {
     "steps": {},
     "water": {},
     "weight": [],
-    "next_id": 1,
+    "sleep": [],
+    "vitals": [],
+    "habits": [
+        {"id": 1, "name": "Drink 8 glasses of water"},
+        {"id": 2, "name": "Walk 10,000 steps"},
+        {"id": 3, "name": "30 min workout"},
+        {"id": 4, "name": "Sleep 7–9 hours"},
+        {"id": 5, "name": "Eat fruits & vegetables"},
+        {"id": 6, "name": "No sugary drinks"},
+        {"id": 7, "name": "Meditate / deep breathing"},
+        {"id": 8, "name": "Stretch & warm up"},
+    ],
+    "routine": {},
+    "next_id": 9,
 }
 
 
@@ -42,6 +55,10 @@ def save_db(db: dict) -> None:
     DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(db, f, indent=2)
+
+
+def reset_db() -> None:
+    save_db(copy.deepcopy(DEFAULT))
 
 
 def next_id(db: dict) -> int:

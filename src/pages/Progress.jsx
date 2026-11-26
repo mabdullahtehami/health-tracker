@@ -19,6 +19,7 @@ import {
 import { api, today } from '../api.js'
 import StatCard from '../components/StatCard.jsx'
 import Empty from '../components/Empty.jsx'
+import { useToast } from '../components/Toast.jsx'
 
 const ACTIVITIES = [
   ['sedentary', 'Sedentary (little exercise)'],
@@ -42,6 +43,7 @@ export default function Progress() {
   const [newWeight, setNewWeight] = useState('')
   const [newDate, setNewDate] = useState(today())
   const [error, setError] = useState('')
+  const toast = useToast()
 
   function loadWeights() {
     api.get('/weight').then(setWeights).catch(() => {})
@@ -80,7 +82,7 @@ export default function Progress() {
     try {
       await api.post('/profile', { ...form, calorie_target: result.target })
       setError('')
-      alert('Profile saved — dashboard targets updated!')
+      toast('Profile saved — dashboard targets updated!')
     } catch (e) {
       setError(e.message)
     }
@@ -91,6 +93,7 @@ export default function Progress() {
     await api.post('/weight', { date: newDate, weight: Number(newWeight) })
     setNewWeight('')
     loadWeights()
+    toast('Weight logged ⚖️')
   }
 
   async function removeWeight(id) {

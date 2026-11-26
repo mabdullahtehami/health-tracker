@@ -86,6 +86,28 @@ class CalculatorIn(BaseModel):
     goal: str = "maintain"
 
 
+class HabitIn(BaseModel):
+    name: str
+
+
+class RoutineToggleIn(BaseModel):
+    date: str
+    habit_id: int
+
+
+class SleepIn(BaseModel):
+    date: str
+    hours: float
+    quality: int = 3
+
+
+class VitalsIn(BaseModel):
+    date: str
+    type: str
+    value: float
+    value2: float | None = None
+
+
 # ---------------- profile & summary ----------------
 
 @app.get("/api/profile")
@@ -326,6 +348,168 @@ def delete_weight(entry_id: int):
     if len(db["weight"]) == before:
         raise HTTPException(404, "Weight entry not found")
     save_db(db)
+    return {"ok": True}
+
+
+# ---------------- daily routine (habits) ----------------
+
+def _streak(routine: dict, habit_id: int) -> int:
+    """Consecutive days the habit was done, ending today or yesterday."""
+    streak, offset = 0, 0
+    while offset <= 365:
+        day = (date_type.today() - __import__("datetime").timedelta(days=offset)).isoformat()
+        if habit_id in routine.get(day, []):
+            streak += 1
+            offset += 1
+        elif offset == 0:
+            offset += 1  # today still open — count from yesterday
+        else:
+            break
+    return streak
+
+
+@app.get("/api/routine")
+def get_routine(date: str = Query(default=None)):
+    date = date or today_str()
+    db = load_db()
+    done = db["routine"].get(date, [])
+    habits = [
+        {
+            "id": h["id"],
+            "name": h["name"],
+            "done": h["id"] in done,
+            "streak": _streak(db["routine"], h["id"]),
+        }
+        for h in db["habits"]
+    ]
+    return {
+        "date": date,
+        "habits": habits,
+        "done_count": sum(1 for h in habits if h["done"]),
+        "total": len(habits),
+    }
+
+
+@app.post("/api/routine/toggle")
+def toggle_routine(payload: RoutineToggleIn):
+    db = load_db()
+    day = db["routine"].setdefault(payload.date, [])
+    if payload.habit_id in day:
+        day.remove(payload.habit_id)
+        status = False
+    else:
+        day.append(payload.habit_id)
+        status = True
+    save_db(db)
+    return {"habit_id": payload.habit_id, "done": status}
+
+
+@app.post("/api/habits")
+def add_habit(payload: HabitIn):
+    db = load_db()
+    habit = {"id": next_id(db), "name": payload.name.strip()}
+    db["habits"].append(habit)
+    save_db(db)
+    return habit
+
+
+@app.delete("/api/habits/{habit_id}")
+def delete_habit(habit_id: int):
+    db = load_db()
+    before = len(db["habits"])
+    db["habits"] = [h for h in db["habits"] if h["id"] != habit_id]
+    if len(db["habits"]) == before:
+        raise HTTPException(404, "Habit not found")
+    save_db(db)
+    return {"ok": True}
+
+
+# ---------------- sleep ----------------
+
+@app.get("/api/sleep")
+def list_sleep(days: int = 14):
+    db = load_db()
+    cutoff = (date_type.today() - __import__("datetime").timedelta(days=days - 1)).isoformat()
+    return sorted(
+        [s for s in db["sleep"] if s["date"] >= cutoff],
+        key=lambda s: s["date"],
+    )
+
+
+@app.post("/api/sleep")
+def add_sleep(payload: SleepIn):
+    db = load_db()
+    db["sleep"] = [s for s in db["sleep"] if s["date"] != payload.date]
+    entry = payload.model_dump()
+    entry["id"] = next_id(db)
+    db["sleep"].append(entry)
+    save_db(db)
+    return entry
+
+
+@app.delete("/api/sleep/{entry_id}")
+def delete_sleep(entry_id: int):
+    db = load_db()
+    before = len(db["sleep"])
+    db["sleep"] = [s for s in db["sleep"] if s["id"] != entry_id]
+    if len(db["sleep"]) == before:
+        raise HTTPException(404, "Sleep entry not found")
+    save_db(db)
+    return {"ok": True}
+
+
+# ---------------- vitals ----------------
+
+VITAL_TYPES = {"heart_rate", "blood_pressure", "blood_sugar", "oxygen"}
+
+
+@app.get("/api/vitals")
+def list_vitals(type: str = "heart_rate", days: int = 30):
+    if type not in VITAL_TYPES:
+        raise HTTPException(400, "Unknown vital type")
+    db = load_db()
+    cutoff = (date_type.today() - __import__("datetime").timedelta(days=days - 1)).isoformat()
+    return sorted(
+        [v for v in db["vitals"] if v["type"] == type and v["date"] >= cutoff],
+        key=lambda v: v["date"],
+    )
+
+
+@app.post("/api/vitals")
+def add_vital(payload: VitalsIn):
+    if payload.type not in VITAL_TYPES:
+        raise HTTPException(400, "Unknown vital type")
+    db = load_db()
+    entry = payload.model_dump()
+    entry["id"] = next_id(db)
+    db["vitals"].append(entry)
+    save_db(db)
+    return entry
+
+
+@app.delete("/api/vitals/{entry_id}")
+def delete_vital(entry_id: int):
+    db = load_db()
+    before = len(db["vitals"])
+    db["vitals"] = [v for v in db["vitals"] if v["id"] != entry_id]
+    if len(db["vitals"]) == before:
+        raise HTTPException(404, "Vital entry not found")
+    save_db(db)
+    return {"ok": True}
+
+
+# ---------------- data management ----------------
+
+@app.get("/api/export")
+def export_data():
+    return load_db()
+
+
+@app.delete("/api/reset")
+def reset_data():
+    from store import reset_db
+
+    reset_db()
     return {"ok": True}
 
 

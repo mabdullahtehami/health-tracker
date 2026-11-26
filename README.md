@@ -1,54 +1,64 @@
 # FitPulse — Health Tracker & Diet Planner
 
-A clean, simple web app for everyday fitness: **React (Vite) frontend** + **Python (FastAPI) backend**.
+A clean, advanced health web app: **React (Vite) frontend** + **Python (FastAPI) backend**,
+with smooth Google-Health-style animations.
 
 ## Features
 
-- **Dashboard** — calories, steps, water, weight at a glance with 7-day charts
-- **Diet Planner** — AI-style meal plan generator (lose / maintain / gain), food library search, daily food log with macros
-- **Workouts** — 19 pre-built sessions (Cardio, Strength, HIIT, Yoga, Flexibility) with one-tap logging
+- **Dashboard** — greeting hero with animated calorie ring, count-up stats, water tracker,
+  7-day calories & steps charts, today's targets
+- **Diet Planner** — smart meal plan generator (lose / maintain / gain), 50+ food library
+  search, daily food log with protein / carbs / fat macros
+- **Workouts** — 19 pre-built sessions (Cardio, Strength, HIIT, Yoga, Flexibility),
+  category filters, one-tap logging
 - **Steps & Walk** — step logging, distance & calories, weekly chart, goal setting
+- **Sleep** — night logging with quality rating, 14-night chart, averages
+- **Daily Routine** — habit checklist with streaks and daily progress ring
+- **Vitals** — heart rate, blood pressure, blood sugar, oxygen with trend charts
 - **Progress** — BMI / BMR / TDEE calculator, calorie & macro targets, weight trend chart
+- **Settings** — profile & goals, JSON backup export, full data reset
 
 ## Project structure
 
 ```
 health-tracker/
-├── src/                 # React app (Vite)
-│   ├── pages/           # Dashboard, Diet, Workouts, Steps, Progress
-│   └── components/      # Layout, cards, progress bars
-├── backend/             # Python API
-│   ├── main.py          # FastAPI routes
-│   ├── services.py      # health math + meal planner
-│   ├── data.py          # food & workout libraries
-│   └── store.py         # JSON file database
-└── index.html
+├── src/                     # React app (Vite)
+│   ├── components/          # Layout, Ring, CountUp, Toast, cards
+│   └── pages/               # Dashboard, Diet, Workouts, Steps, Sleep,
+│                            # Routine, Vitals, Progress, Profile
+├── backend/                 # Python API
+│   ├── main.py              # FastAPI routes (30+ endpoints)
+│   ├── services.py          # health math + meal planner
+│   ├── data.py              # food & workout libraries
+│   ├── store.py             # JSON file database
+│   └── requirements.txt
+├── start.bat                # Windows: start both servers
+├── index.html
+└── vite.config.js
 ```
 
 ## Run it locally
 
-**1. Backend (Python):**
+**Option 1 — double-click `start.bat` (Windows).**
+
+**Option 2 — manually:**
 
 ```bash
+# Terminal 1 — backend (http://localhost:8000)
 cd backend
 pip install -r requirements.txt
 uvicorn main:app --reload
-# API → http://localhost:8000
-```
 
-**2. Frontend (React):**
-
-```bash
+# Terminal 2 — frontend (http://localhost:5173)
 npm install
 npm run dev
-# App → http://localhost:5173
 ```
 
 ## Tech
 
-| Layer    | Stack                            |
-| -------- | -------------------------------- |
-| Frontend | React 19, Vite, React Router, Recharts, Lucide icons |
-| Backend  | Python 3, FastAPI, Pydantic, JSON-file storage        |
+| Layer    | Stack                                                            |
+| -------- | ---------------------------------------------------------------- |
+| Frontend | React 19, Vite, React Router, Recharts, Lucide, custom animations |
+| Backend  | Python 3, FastAPI, Pydantic, JSON-file storage                     |
 
-Data is stored in `backend/data/db.json` (no database setup needed).
+Data lives in `backend/data/db.json` — no database setup needed.

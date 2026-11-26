@@ -18,6 +18,7 @@ import {
 import { api, shortDay, today } from '../api.js'
 import StatCard from '../components/StatCard.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
+import { useToast } from '../components/Toast.jsx'
 
 const QUICK = [500, 1000, 2000]
 
@@ -27,6 +28,7 @@ export default function Steps() {
   const [custom, setCustom] = useState('')
   const [goalInput, setGoalInput] = useState('')
   const [error, setError] = useState('')
+  const toast = useToast()
 
   function load() {
     api.get('/steps?days=7').then(setWeek).catch((e) => setError(e.message))
@@ -54,12 +56,14 @@ export default function Steps() {
   async function setSteps(steps) {
     await api.post('/steps', { date: today(), steps: Math.max(0, steps) })
     load()
+    toast('Steps updated 👟', 'info')
   }
 
   async function saveGoal() {
     if (!profile) return
     await api.post('/profile', { ...profile, step_goal: Number(goalInput) || 10000 })
     load()
+    toast('Daily step goal saved')
   }
 
   if (error) return <div className="error">{error}</div>

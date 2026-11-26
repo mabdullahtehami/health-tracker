@@ -5,10 +5,14 @@ import {
   UtensilsCrossed,
   Dumbbell,
   Footprints,
+  Moon,
+  ListChecks,
+  HeartPulse,
   TrendingUp,
+  Settings,
   Menu,
   X,
-  HeartPulse,
+  HeartPulse as Logo,
 } from 'lucide-react'
 
 const links = [
@@ -16,7 +20,11 @@ const links = [
   { to: '/diet', label: 'Diet Planner', icon: UtensilsCrossed },
   { to: '/workouts', label: 'Workouts', icon: Dumbbell },
   { to: '/steps', label: 'Steps & Walk', icon: Footprints },
+  { to: '/sleep', label: 'Sleep', icon: Moon },
+  { to: '/routine', label: 'Daily Routine', icon: ListChecks },
+  { to: '/vitals', label: 'Vitals', icon: HeartPulse },
   { to: '/progress', label: 'Progress', icon: TrendingUp },
+  { to: '/profile', label: 'Settings', icon: Settings },
 ]
 
 function SidebarContent({ onNavigate }) {
@@ -24,7 +32,7 @@ function SidebarContent({ onNavigate }) {
     <div className="sidebar-content">
       <div className="brand">
         <span className="brand-icon">
-          <HeartPulse size={22} />
+          <Logo size={22} />
         </span>
         <span className="brand-name">FitPulse</span>
       </div>
@@ -57,6 +65,8 @@ function SidebarContent({ onNavigate }) {
 export default function Layout() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
+  const current =
+    links.find((l) => l.to === location.pathname) || links[0]
 
   return (
     <div className="app">
@@ -81,10 +91,7 @@ export default function Layout() {
             <Menu size={22} />
           </button>
           <div className="topbar-title">
-            <h1>
-              {links.find((l) => l.to === location.pathname)?.label ||
-                'FitPulse'}
-            </h1>
+            <h1>{current.label}</h1>
             <p>
               {new Date().toLocaleDateString('en-US', {
                 weekday: 'long',
@@ -95,7 +102,8 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="content">
+        {/* key = remount on route change → replay enter animation */}
+        <main className="content page" key={location.pathname}>
           <Outlet />
         </main>
       </div>

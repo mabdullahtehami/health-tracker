@@ -23,6 +23,8 @@ import {
 import { api, shortDay, today } from '../api.js'
 import StatCard from '../components/StatCard.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
+import Ring from '../components/Ring.jsx'
+import CountUp from '../components/CountUp.jsx'
 import Empty from '../components/Empty.jsx'
 
 const chartTip = {
@@ -31,6 +33,30 @@ const chartTip = {
     border: '1px solid #e7eaf3',
     fontSize: 13,
   },
+}
+
+function greeting() {
+  const h = new Date().getHours()
+  if (h < 12) return 'Good morning'
+  if (h < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+function Skeleton() {
+  return (
+    <div>
+      <div className="skeleton-row">
+        <div className="skeleton" />
+        <div className="skeleton" />
+        <div className="skeleton" />
+        <div className="skeleton" />
+      </div>
+      <div className="skeleton-row section" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <div className="skeleton tall" />
+        <div className="skeleton tall" />
+      </div>
+    </div>
+  )
 }
 
 export default function Dashboard() {
@@ -57,7 +83,7 @@ export default function Dashboard() {
     )
   }
 
-  if (!data) return <div className="spinner">Loading dashboard…</div>
+  if (!data) return <Skeleton />
 
   const t = data.today
   const left = Math.max(0, data.target_calories - t.calories_in)
@@ -71,8 +97,54 @@ export default function Dashboard() {
 
   return (
     <div>
+      {/* ---- greeting hero ---- */}
+      <div className="hero fade-hero">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+          <Ring value={t.calories_in} max={data.target_calories} size={130}>
+            <strong style={{ fontSize: 24 }}>
+              <CountUp value={t.calories_in} />
+            </strong>
+            <span style={{ fontSize: 11.5, opacity: 0.85 }}>
+              of {data.target_calories} kcal
+            </span>
+          </Ring>
+          <div>
+            <div className="label">{greeting()} 👋</div>
+            <div className="big" style={{ fontSize: 26 }}>
+              {left > 0 ? `${left} kcal left today` : 'Target reached!'}
+            </div>
+            <div className="label">
+              {t.workout_minutes > 0
+                ? `${t.workout_minutes} active minutes · ${t.calories_out} kcal burned`
+                : 'Log a workout to burn more calories'}
+            </div>
+          </div>
+        </div>
+
+        <div className="ring-wrap">
+          <div className="mini">
+            <b>
+              <CountUp value={t.steps} />
+            </b>
+            <span>steps today</span>
+          </div>
+          <div className="mini">
+            <b>
+              <CountUp value={t.water_ml / 1000} decimals={2} /> L
+            </b>
+            <span>water drunk</span>
+          </div>
+          <div className="mini">
+            <b>
+              <CountUp value={t.calories_out} />
+            </b>
+            <span>kcal burned</span>
+          </div>
+        </div>
+      </div>
+
       {/* ---- top stats ---- */}
-      <div className="grid grid-4">
+      <div className="grid grid-4 stagger" style={{ marginTop: 18 }}>
         <StatCard
           icon={Flame}
           accent="orange"
@@ -122,6 +194,7 @@ export default function Dashboard() {
                   stroke="#ea8a03"
                   fill="#fdf1de"
                   strokeWidth={2}
+                  animationDuration={900}
                 />
                 <Area
                   type="monotone"
@@ -130,6 +203,7 @@ export default function Dashboard() {
                   stroke="#16a34a"
                   fill="#e7f7ed"
                   strokeWidth={2}
+                  animationDuration={1100}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -153,6 +227,7 @@ export default function Dashboard() {
                   name="Steps"
                   fill="#2563eb"
                   radius={[6, 6, 0, 0]}
+                  animationDuration={900}
                 />
               </BarChart>
             </ResponsiveContainer>
