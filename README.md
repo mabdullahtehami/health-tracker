@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FitPulse — Health Tracker & Diet Planner
 
-## Getting Started
+A clean, simple web app for everyday fitness: **React (Vite) frontend** + **Python (FastAPI) backend**.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Dashboard** — calories, steps, water, weight at a glance with 7-day charts
+- **Diet Planner** — AI-style meal plan generator (lose / maintain / gain), food library search, daily food log with macros
+- **Workouts** — 19 pre-built sessions (Cardio, Strength, HIIT, Yoga, Flexibility) with one-tap logging
+- **Steps & Walk** — step logging, distance & calories, weekly chart, goal setting
+- **Progress** — BMI / BMR / TDEE calculator, calorie & macro targets, weight trend chart
+
+## Project structure
+
+```
+health-tracker/
+├── src/                 # React app (Vite)
+│   ├── pages/           # Dashboard, Diet, Workouts, Steps, Progress
+│   └── components/      # Layout, cards, progress bars
+├── backend/             # Python API
+│   ├── main.py          # FastAPI routes
+│   ├── services.py      # health math + meal planner
+│   ├── data.py          # food & workout libraries
+│   └── store.py         # JSON file database
+└── index.html
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run it locally
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**1. Backend (Python):**
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cd backend
+pip install -r requirements.txt
+uvicorn main:app --reload
+# API → http://localhost:8000
+```
 
-## Learn More
+**2. Frontend (React):**
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run dev
+# App → http://localhost:5173
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Tech
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Layer    | Stack                            |
+| -------- | -------------------------------- |
+| Frontend | React 19, Vite, React Router, Recharts, Lucide icons |
+| Backend  | Python 3, FastAPI, Pydantic, JSON-file storage        |
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Data is stored in `backend/data/db.json` (no database setup needed).
