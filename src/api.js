@@ -1,4 +1,7 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
+/* Monolith: API is served from the same origin as the app.
+   In dev mode Vite proxies /api → backend (see vite.config.js).
+   Set VITE_API_URL only when the API lives on a different host. */
+const BASE = import.meta.env.VITE_API_URL || '/api'
 
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {

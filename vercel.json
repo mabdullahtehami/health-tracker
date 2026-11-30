@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "functions": {
+    "asgi.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{node_modules/**,src/**,scripts/**,backend/data/**,backend/__pycache__/**,**/__pycache__/**,*.md}"
+    }
+  }
+}

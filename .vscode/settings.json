@@ -1,0 +1,14 @@
+{
+  // Hide auto-generated files from the explorer:
+  // __pycache__/*.pyc are COMPILED binary files (the "0110" ones) —
+  // Python regenerates them automatically, they are not source code.
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/*.pyc": true,
+    "**/dist": true
+  },
+  "explorer.excludeGitignore": true,
+  "files.associations": {
+    ".env": "plaintext"
+  }
+}

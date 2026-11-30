@@ -1,7 +1,8 @@
 # FitPulse — Health Tracker & Diet Planner
 
-A clean, advanced health web app: **React (Vite) frontend** + **Python (FastAPI) backend**,
-with smooth Google-Health-style animations.
+A clean, advanced health web app built as a **monolith**: React (Vite) frontend +
+Python (FastAPI) backend + PostgreSQL — **one server, one process** (see
+[ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Features
 
@@ -30,43 +31,97 @@ with its own icon and runs full-screen (manifest + service worker included).
 
 ```
 health-tracker/
-├── src/                     # React app (Vite)
-│   ├── components/          # Layout, Ring, CountUp, Toast, cards
-│   └── pages/               # Dashboard, Diet, Workouts, Steps, Sleep,
-│                            # Routine, Vitals, Progress, Profile
-├── backend/                 # Python API
-│   ├── main.py              # FastAPI routes (30+ endpoints)
-│   ├── services.py          # health math + meal planner
-│   ├── data.py              # food & workout libraries
-│   ├── store.py             # JSON file database
-│   └── requirements.txt
-├── start.bat                # Windows: start both servers
+├── src/                          # React app (Vite)
+│   ├── components/               # Layout, Ring, CountUp, Toast, cards
+│   └── pages/                    # Dashboard, Diet, Workouts, Steps, Sleep,
+│                                 # Routine, Vitals, Progress, Profile
+├── backend/
+│   ├── main.py                   # entry point (uvicorn main:app)
+│   ├── .env                      # DATABASE_URL (never commit this)
+│   ├── requirements.txt
+│   ├── scripts/
+│   │   └── migrate_json_to_pg.py # one-time JSON → PostgreSQL migration
+│   ├── data/
+│   │   └── db.json               # old JSON database (backup only)
+│   └── app/                      # FastAPI application
+│       ├── main.py               # app factory + router wiring
+│       ├── config.py             # settings from .env
+│       ├── database.py           # engine, sessions, Base
+│       ├── models.py             # SQLAlchemy tables (one class per table)
+│       ├── schemas.py            # Pydantic request validation
+│       ├── seed.py               # default profile & habits
+│       ├── routers/              # HTTP routes — one file per feature
+│       │   ├── profile.py        #   profile + daily summary
+│       │   ├── meals.py          #   foods, meal log, meal plan
+│       │   ├── workouts.py       #   workout library + logs
+│       │   ├── activity.py       #   steps, water, weight
+│       │   ├── routine.py        #   habits, check-offs, streaks
+│       │   ├── sleep.py          #   sleep + readiness
+│       │   ├── vitals.py         #   vitals + HR zones
+│       │   ├── progress.py       #   BMI/BMR/TDEE calculator
+│       │   └── admin.py          #   export, reset, health check
+│       ├── services/             # pure health math (no HTTP, no DB)
+│       │   ├── calculator.py     #   BMI, BMR, TDEE, macros
+│       │   ├── scores.py         #   health score, readiness, HR zones
+│       │   ├── activity.py       #   steps → distance & calories
+│       │   └── meal_plan.py      #   smart meal plan generator
+│       └── library/              # static data (not in the database)
+│           ├── foods.py          #   50+ food items
+│           └── workouts.py       #   19 workout sessions
+├── start.bat                     # production: ONE server for UI + API (:8000)
+├── start-dev.bat                 # development: Vite (:5173) + API (:8000)
+├── ARCHITECTURE.md               # monolithic design explained
 ├── index.html
 └── vite.config.js
 ```
 
+## Database (PostgreSQL)
+
+- Connection lives in **`backend/.env`** (`DATABASE_URL`).
+- Tables are created automatically on first startup (`create_all`).
+- View/edit data with **DBeaver**: host `localhost`, port `5432`,
+  database `fitpulse`, user `postgres`.
+- One-time data migration from the old JSON file:
+
+```bash
+cd backend
+python scripts/migrate_json_to_pg.py
+```
+
 ## Run it locally
 
-**Option 1 — double-click `start.bat` (Windows).**
+**Option 1 — double-click `start.bat` (the monolith).**
+Builds the frontend if needed, starts **one server** and opens
+`http://localhost:8000` — UI + API together.
 
-**Option 2 — manually:**
+**Option 2 — development mode with hot reload:**
+
+```bash
+start-dev.bat
+# UI:  http://localhost:5173   (Vite, proxies /api to :8000)
+# API: http://localhost:8000
+```
+
+**Option 3 — manually:**
 
 ```bash
 # Terminal 1 — backend (http://localhost:8000)
 cd backend
 pip install -r requirements.txt
-uvicorn main:app --reload
+python -m uvicorn main:app --reload
 
-# Terminal 2 — frontend (http://localhost:5173)
+# Terminal 2 — frontend dev server (http://localhost:5173)
 npm install
 npm run dev
+
+# Production build served by the backend:
+npm run build
 ```
 
 ## Tech
 
-| Layer    | Stack                                                            |
-| -------- | ---------------------------------------------------------------- |
-| Frontend | React 19, Vite, React Router, Recharts, Lucide, custom animations |
-| Backend  | Python 3, FastAPI, Pydantic, JSON-file storage                     |
-
-Data lives in `backend/data/db.json` — no database setup needed.
+| Layer    | Stack                                                             |
+| -------- | ----------------------------------------------------------------- |
+| Frontend | React 19, Vite, React Router, Recharts, Lucide, custom animations  |
+| Backend  | Python 3, FastAPI, Pydantic, SQLAlchemy 2                          |
+| Database | PostgreSQL 19 (DBeaver for GUI management)                        |
