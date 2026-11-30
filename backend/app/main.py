@@ -12,10 +12,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.database import Base, SessionLocal, engine
+from app.database import Base, engine
 from app.routers import (
     activity,
     admin,
+    auth,
     meals,
     profile,
     progress,
@@ -24,18 +25,12 @@ from app.routers import (
     vitals,
     workouts,
 )
-from app.seed import seed_defaults
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Create tables and seed default data on first startup."""
+    """Create tables on startup (defaults are seeded per-user on register)."""
     Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        seed_defaults(db)
-    finally:
-        db.close()
     yield
 
 
@@ -48,7 +43,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (profile, meals, workouts, activity, routine, sleep, vitals, progress, admin):
+for module in (auth, profile, meals, workouts, activity, routine, sleep, vitals, progress, admin):
     app.include_router(module.router)
 
 

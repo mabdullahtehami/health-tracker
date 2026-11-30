@@ -1,21 +1,39 @@
 """SQLAlchemy ORM models — one class per database table.
 
-Each model exposes `as_dict()` so routers can return the exact
-JSON shape the React frontend already expects.
+Every data table carries a `user_id`, so each account only ever sees
+its own rows (multi-user isolation). Each model exposes `as_dict()`
+so routers can return the exact JSON shape the React frontend expects.
 """
 
-from sqlalchemy import Column, Date, Float, ForeignKey, Integer, String
+from sqlalchemy import Column, Date, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.database import Base
 
 
+class User(Base):
+    """An account — email + hashed password."""
+
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    password_hash = Column(String(255), nullable=False)
+
+    def as_dict(self) -> dict:
+        return {"id": self.id, "email": self.email}
+
+
 class Profile(Base):
-    """Single row holding the user's profile & daily goals."""
+    """One row per user: profile & daily goals."""
 
     __tablename__ = "profile"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        unique=True, nullable=False, index=True,
+    )
     gender = Column(String(10), default="male")
     age = Column(Integer, default=25)
     height_cm = Column(Float, default=170)
@@ -46,6 +64,10 @@ class Meal(Base):
     __tablename__ = "meals"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
     date = Column(Date, nullable=False, index=True)
     meal_type = Column(String(20), nullable=False)
     name = Column(String(120), nullable=False)
@@ -75,6 +97,10 @@ class WorkoutLog(Base):
     __tablename__ = "workout_logs"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
     date = Column(Date, nullable=False, index=True)
     name = Column(String(120), nullable=False)
     category = Column(String(30), default="Cardio")
@@ -93,10 +119,13 @@ class WorkoutLog(Base):
 
 
 class DailyLog(Base):
-    """Steps + water for one calendar day (primary key = date)."""
+    """Steps + water for one user per calendar day."""
 
     __tablename__ = "daily_logs"
 
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True,
+    )
     date = Column(Date, primary_key=True)
     steps = Column(Integer, default=0, nullable=False)
     water_ml = Column(Integer, default=0, nullable=False)
@@ -108,6 +137,10 @@ class WeightEntry(Base):
     __tablename__ = "weight_entries"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
     date = Column(Date, nullable=False, index=True)
     weight = Column(Float, nullable=False)
 
@@ -120,12 +153,17 @@ class WeightEntry(Base):
 
 
 class SleepEntry(Base):
-    """One night of sleep (one row per date)."""
+    """One night of sleep (one row per user per date)."""
 
     __tablename__ = "sleep_entries"
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_sleep_user_date"),)
 
     id = Column(Integer, primary_key=True)
-    date = Column(Date, nullable=False, unique=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    date = Column(Date, nullable=False)
     hours = Column(Float, nullable=False)
     quality = Column(Integer, default=3)
 
@@ -144,6 +182,10 @@ class Vital(Base):
     __tablename__ = "vitals"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
     date = Column(Date, nullable=False, index=True)
     vital_type = Column("type", String(30), nullable=False, index=True)
     value = Column(Float, nullable=False)
@@ -160,11 +202,15 @@ class Vital(Base):
 
 
 class Habit(Base):
-    """A daily routine habit (checklist item)."""
+    """A daily routine habit (checklist item) — per user."""
 
     __tablename__ = "habits"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
     name = Column(String(120), nullable=False)
 
     checks = relationship("RoutineCheck", cascade="all, delete-orphan")
@@ -181,4 +227,8 @@ class RoutineCheck(Base):
     date = Column(Date, primary_key=True)
     habit_id = Column(
         Integer, ForeignKey("habits.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, index=True,
     )

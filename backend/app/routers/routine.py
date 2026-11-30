@@ -7,20 +7,22 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Habit, RoutineCheck
+from app.models import Habit, RoutineCheck, User
 from app.schemas import HabitIn, RoutineToggleIn
+from app.security import get_current_user
 from app.utils import parse_date
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-def _streaks(db: Session) -> dict[int, int]:
+def _streaks(db: Session, user: User) -> dict[int, int]:
     """Consecutive days each habit was done, ending today or yesterday."""
     since = date.today() - timedelta(days=366)
 
     checks: dict[int, set] = defaultdict(set)
-    for habit_id, day in db.query(RoutineCheck.habit_id, RoutineCheck.date).filter(
-        RoutineCheck.date >= since
+    for habit_id, day in (
+        db.query(RoutineCheck.habit_id, RoutineCheck.date)
+        .filter(RoutineCheck.user_id == user.id, RoutineCheck.date >= since)
     ):
         checks[habit_id].add(day)
 
@@ -41,15 +43,26 @@ def _streaks(db: Session) -> dict[int, int]:
 
 
 @router.get("/api/routine")
-def get_routine(date: str | None = Query(default=None), db: Session = Depends(get_db)):
+def get_routine(
+    date: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     day = parse_date(date)
 
     done = {
         habit_id
-        for (habit_id,) in db.query(RoutineCheck.habit_id).filter(RoutineCheck.date == day)
+        for (habit_id,) in db.query(RoutineCheck.habit_id).filter(
+            RoutineCheck.user_id == user.id, RoutineCheck.date == day
+        )
     }
-    habits = db.query(Habit).order_by(Habit.id).all()
-    streaks = _streaks(db)
+    habits = (
+        db.query(Habit)
+        .filter(Habit.user_id == user.id)
+        .order_by(Habit.id)
+        .all()
+    )
+    streaks = _streaks(db, user)
 
     items = [
         {
@@ -69,28 +82,49 @@ def get_routine(date: str | None = Query(default=None), db: Session = Depends(ge
 
 
 @router.post("/api/routine/toggle")
-def toggle_routine(payload: RoutineToggleIn, db: Session = Depends(get_db)):
-    if db.query(Habit).filter(Habit.id == payload.habit_id).first() is None:
+def toggle_routine(
+    payload: RoutineToggleIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    habit = (
+        db.query(Habit)
+        .filter(Habit.id == payload.habit_id, Habit.user_id == user.id)
+        .first()
+    )
+    if habit is None:
         raise HTTPException(404, "Habit not found")
 
     existing = (
         db.query(RoutineCheck)
-        .filter(RoutineCheck.date == payload.date, RoutineCheck.habit_id == payload.habit_id)
+        .filter(
+            RoutineCheck.user_id == user.id,
+            RoutineCheck.date == payload.date,
+            RoutineCheck.habit_id == payload.habit_id,
+        )
         .first()
     )
     if existing is not None:
         db.delete(existing)
         status = False
     else:
-        db.add(RoutineCheck(date=payload.date, habit_id=payload.habit_id))
+        db.add(
+            RoutineCheck(
+                user_id=user.id, date=payload.date, habit_id=payload.habit_id
+            )
+        )
         status = True
     db.commit()
     return {"habit_id": payload.habit_id, "done": status}
 
 
 @router.post("/api/habits")
-def add_habit(payload: HabitIn, db: Session = Depends(get_db)):
-    habit = Habit(name=payload.name.strip())
+def add_habit(
+    payload: HabitIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    habit = Habit(user_id=user.id, name=payload.name.strip())
     db.add(habit)
     db.commit()
     db.refresh(habit)
@@ -98,8 +132,16 @@ def add_habit(payload: HabitIn, db: Session = Depends(get_db)):
 
 
 @router.delete("/api/habits/{habit_id}")
-def delete_habit(habit_id: int, db: Session = Depends(get_db)):
-    habit = db.query(Habit).filter(Habit.id == habit_id).first()
+def delete_habit(
+    habit_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    habit = (
+        db.query(Habit)
+        .filter(Habit.id == habit_id, Habit.user_id == user.id)
+        .first()
+    )
     if habit is None:
         raise HTTPException(404, "Habit not found")
     db.delete(habit)  # cascade removes its routine checks too

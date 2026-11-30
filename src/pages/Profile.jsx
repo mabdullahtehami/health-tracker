@@ -5,8 +5,10 @@ import {
   Download,
   RotateCcw,
   Info,
+  LogOut,
+  ShieldCheck,
 } from 'lucide-react'
-import { api } from '../api.js'
+import { api, logout } from '../api.js'
 import { useToast } from '../components/Toast.jsx'
 
 const ACTIVITIES = [
@@ -19,11 +21,13 @@ const ACTIVITIES = [
 
 export default function Profile() {
   const [form, setForm] = useState(null)
+  const [account, setAccount] = useState(null)
   const [error, setError] = useState('')
   const toast = useToast()
 
   useEffect(() => {
     api.get('/profile').then(setForm).catch((e) => setError(e.message))
+    api.get('/auth/me').then(setAccount).catch(() => {})
   }, [])
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
@@ -60,6 +64,7 @@ export default function Profile() {
       return
     await api.del('/reset')
     toast('All data cleared', 'info')
+    setTimeout(() => window.location.reload(), 600)
   }
 
   if (error) return <div className="error">{error}</div>
@@ -70,6 +75,26 @@ export default function Profile() {
       <div className="page-head">
         <h2>Profile & settings</h2>
         <p>Your body data powers every target in the app.</p>
+      </div>
+
+      {/* ---- account ---- */}
+      <div className="card mb-16">
+        <div className="card-title">Account</div>
+        <div className="card-sub">
+          Your data is private to your account — only you can see it.
+        </div>
+        <div className="list-item">
+          <span className="stat-icon green">
+            <ShieldCheck size={18} />
+          </span>
+          <div className="grow">
+            <div className="title">{account?.email || 'Signed in'}</div>
+            <div className="meta">Logged in · session valid for 7 days</div>
+          </div>
+          <button className="btn secondary small" onClick={logout}>
+            <LogOut size={15} /> Log out
+          </button>
+        </div>
       </div>
 
       {/* ---- profile form ---- */}
@@ -169,7 +194,7 @@ export default function Profile() {
         <div className="card">
           <div className="card-title">Your data</div>
           <div className="card-sub">
-            Everything is stored locally on your server — no cloud, no accounts.
+            Stored in your private account — export a JSON backup anytime.
           </div>
           <div className="water-row">
             <button className="btn secondary" onClick={exportData}>
@@ -200,7 +225,7 @@ export default function Profile() {
               <div className="grow">
                 <div className="title">React + FastAPI</div>
                 <div className="meta">
-                  Open source stack · JSON database
+                  Open source stack · PostgreSQL · JWT auth
                 </div>
               </div>
             </div>

@@ -14,32 +14,42 @@ from app.models import (
     Profile,
     RoutineCheck,
     SleepEntry,
+    User,
     Vital,
     WeightEntry,
     WorkoutLog,
 )
 from app.schemas import ProfileIn
+from app.security import get_current_user
 from app.services.activity import steps_metrics
 from app.services.calculator import calculate
 from app.services.scores import health_score
 from app.utils import parse_date
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
+
+
+def _profile(db: Session, user: User) -> Profile | None:
+    return db.query(Profile).filter(Profile.user_id == user.id).first()
 
 
 # ---------------- profile ----------------
 
 @router.get("/api/profile")
-def get_profile(db: Session = Depends(get_db)):
-    profile = db.query(Profile).first()
+def get_profile(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    profile = _profile(db, user)
     return profile.as_dict() if profile else {}
 
 
 @router.post("/api/profile")
-def set_profile(payload: ProfileIn, db: Session = Depends(get_db)):
-    profile = db.query(Profile).first()
+def set_profile(
+    payload: ProfileIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    profile = _profile(db, user)
     if profile is None:
-        profile = Profile()
+        profile = Profile(user_id=user.id)
         db.add(profile)
     for key, value in payload.model_dump().items():
         if value is not None:
@@ -52,18 +62,37 @@ def set_profile(payload: ProfileIn, db: Session = Depends(get_db)):
 # ---------------- daily summary ----------------
 
 @router.get("/api/summary")
-def summary(date: str | None = Query(default=None), db: Session = Depends(get_db)):
+def summary(
+    date: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     day = parse_date(date)
+    uid = user.id
 
-    profile = db.query(Profile).first()
+    profile = _profile(db, user)
     p = profile.as_dict() if profile else {}
     macros = calculate(p)
     weight = p.get("weight_kg", 70)
 
-    meals = db.query(Meal).filter(Meal.date == day).order_by(Meal.id).all()
-    logs = db.query(WorkoutLog).filter(WorkoutLog.date == day).order_by(WorkoutLog.id).all()
+    meals = (
+        db.query(Meal)
+        .filter(Meal.user_id == uid, Meal.date == day)
+        .order_by(Meal.id)
+        .all()
+    )
+    logs = (
+        db.query(WorkoutLog)
+        .filter(WorkoutLog.user_id == uid, WorkoutLog.date == day)
+        .order_by(WorkoutLog.id)
+        .all()
+    )
 
-    day_log = db.query(DailyLog).filter(DailyLog.date == day).first()
+    day_log = (
+        db.query(DailyLog)
+        .filter(DailyLog.user_id == uid, DailyLog.date == day)
+        .first()
+    )
     steps = day_log.steps if day_log else 0
     water_ml = day_log.water_ml if day_log else 0
     step_info = steps_metrics(steps, weight)
@@ -73,20 +102,22 @@ def summary(date: str | None = Query(default=None), db: Session = Depends(get_db
     meal_cals = {
         d: int(total or 0)
         for d, total in db.query(Meal.date, func.sum(Meal.calories))
-        .filter(Meal.date.between(start, day))
+        .filter(Meal.user_id == uid, Meal.date.between(start, day))
         .group_by(Meal.date)
         .all()
     }
     log_cals = {
         d: int(total or 0)
         for d, total in db.query(WorkoutLog.date, func.sum(WorkoutLog.calories))
-        .filter(WorkoutLog.date.between(start, day))
+        .filter(WorkoutLog.user_id == uid, WorkoutLog.date.between(start, day))
         .group_by(WorkoutLog.date)
         .all()
     }
     daily_logs = {
         r.date: r
-        for r in db.query(DailyLog).filter(DailyLog.date.between(start, day)).all()
+        for r in db.query(DailyLog)
+        .filter(DailyLog.user_id == uid, DailyLog.date.between(start, day))
+        .all()
     }
 
     week = []
@@ -106,15 +137,25 @@ def summary(date: str | None = Query(default=None), db: Session = Depends(get_db
     # ---- insights ----
     last_weight = (
         db.query(WeightEntry)
+        .filter(WeightEntry.user_id == uid)
         .order_by(WeightEntry.date.desc(), WeightEntry.id.desc())
         .first()
     )
-    last_sleep = db.query(SleepEntry).order_by(SleepEntry.date.desc()).first()
-    done_routine = db.query(RoutineCheck).filter(RoutineCheck.date == day).count()
-    habit_total = db.query(Habit).count()
+    last_sleep = (
+        db.query(SleepEntry)
+        .filter(SleepEntry.user_id == uid)
+        .order_by(SleepEntry.date.desc())
+        .first()
+    )
+    done_routine = (
+        db.query(RoutineCheck)
+        .filter(RoutineCheck.user_id == uid, RoutineCheck.date == day)
+        .count()
+    )
+    habit_total = db.query(Habit).filter(Habit.user_id == uid).count()
     last_hr = (
         db.query(Vital)
-        .filter(Vital.vital_type == "heart_rate")
+        .filter(Vital.user_id == uid, Vital.vital_type == "heart_rate")
         .order_by(Vital.date.desc(), Vital.id.desc())
         .first()
     )

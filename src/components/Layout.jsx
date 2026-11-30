@@ -12,8 +12,10 @@ import {
   Settings,
   Menu,
   X,
+  LogOut,
   HeartPulse as Logo,
 } from 'lucide-react'
+import { logout } from '../api.js'
 
 const links = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -57,6 +59,10 @@ function SidebarContent({ onNavigate }) {
       <div className="sidebar-footer">
         <p>Simple. Free. Effective.</p>
         <small>Health Tracker & Diet Planner</small>
+        <button className="logout-btn" onClick={logout} type="button">
+          <LogOut size={15} />
+          <span>Log out</span>
+        </button>
       </div>
     </div>
   )

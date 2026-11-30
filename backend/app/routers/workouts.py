@@ -5,11 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.library.workouts import WORKOUTS
-from app.models import WorkoutLog
+from app.models import User, WorkoutLog
 from app.schemas import WorkoutLogIn
+from app.security import get_current_user
 from app.utils import parse_date
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.get("/api/workouts/library")
@@ -29,11 +30,15 @@ def workout_library():
 
 
 @router.get("/api/workout-logs")
-def list_workout_logs(date: str | None = Query(default=None), db: Session = Depends(get_db)):
+def list_workout_logs(
+    date: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     day = parse_date(date)
     logs = (
         db.query(WorkoutLog)
-        .filter(WorkoutLog.date == day)
+        .filter(WorkoutLog.user_id == user.id, WorkoutLog.date == day)
         .order_by(WorkoutLog.id)
         .all()
     )
@@ -41,8 +46,13 @@ def list_workout_logs(date: str | None = Query(default=None), db: Session = Depe
 
 
 @router.post("/api/workout-logs")
-def add_workout_log(payload: WorkoutLogIn, db: Session = Depends(get_db)):
+def add_workout_log(
+    payload: WorkoutLogIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     log = WorkoutLog(
+        user_id=user.id,
         date=payload.date,
         name=payload.name,
         category=payload.category,
@@ -56,8 +66,16 @@ def add_workout_log(payload: WorkoutLogIn, db: Session = Depends(get_db)):
 
 
 @router.delete("/api/workout-logs/{log_id}")
-def delete_workout_log(log_id: int, db: Session = Depends(get_db)):
-    log = db.query(WorkoutLog).filter(WorkoutLog.id == log_id).first()
+def delete_workout_log(
+    log_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    log = (
+        db.query(WorkoutLog)
+        .filter(WorkoutLog.id == log_id, WorkoutLog.user_id == user.id)
+        .first()
+    )
     if log is None:
         raise HTTPException(404, "Workout log not found")
     db.delete(log)

@@ -3,14 +3,40 @@
    Set VITE_API_URL only when the API lives on a different host. */
 const BASE = import.meta.env.VITE_API_URL || '/api'
 
+export const TOKEN_KEY = 'fitpulse_token'
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+export function logout() {
+  localStorage.removeItem(TOKEN_KEY)
+  // full reload so every page sheds its cached data
+  window.location.href = '/login'
+}
+
 async function request(path, options = {}) {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  })
+  const headers = { 'Content-Type': 'application/json' }
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const res = await fetch(`${BASE}${path}`, { headers, ...options })
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    // token expired or invalid → force re-login
+    logout()
+    throw new Error('Session expired — please log in again')
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.detail || 'Request failed')
+    const detail = Array.isArray(body.detail)
+      ? body.detail.map((d) => d.msg).join(', ')
+      : body.detail
+    throw new Error(detail || 'Request failed')
   }
   return res.json()
 }

@@ -1,4 +1,4 @@
-"""Data management: JSON backup export, full reset, health check."""
+"""Data management: JSON backup export, per-user reset, health check."""
 
 from collections import defaultdict
 
@@ -13,44 +13,93 @@ from app.models import (
     Profile,
     RoutineCheck,
     SleepEntry,
+    User,
     Vital,
     WeightEntry,
     WorkoutLog,
 )
-from app.seed import reset_data
+from app.security import get_current_user
+from app.seed import reset_user_data
 
 router = APIRouter()
 
+# everything except /api/health + /health requires a token
+AUTH = Depends(get_current_user)
 
-@router.get("/api/export")
-def export_data(db: Session = Depends(get_db)):
-    """Full backup, same shape as the old JSON database."""
-    profile = db.query(Profile).first()
+
+@router.get("/api/export", dependencies=[AUTH])
+def export_data(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Full backup of the current user's data."""
+    uid = user.id
+    profile = (
+        db.query(Profile).filter(Profile.user_id == uid).first()
+    )
 
     routine: dict[str, list[int]] = defaultdict(list)
-    for check in db.query(RoutineCheck).order_by(RoutineCheck.date, RoutineCheck.habit_id):
+    for check in (
+        db.query(RoutineCheck)
+        .filter(RoutineCheck.user_id == uid)
+        .order_by(RoutineCheck.date, RoutineCheck.habit_id)
+    ):
         routine[check.date.isoformat()].append(check.habit_id)
 
-    daily = db.query(DailyLog).order_by(DailyLog.date).all()
+    daily = (
+        db.query(DailyLog)
+        .filter(DailyLog.user_id == uid)
+        .order_by(DailyLog.date)
+        .all()
+    )
 
     return {
         "profile": profile.as_dict() if profile else {},
-        "meals": [m.as_dict() for m in db.query(Meal).order_by(Meal.id)],
-        "workout_logs": [w.as_dict() for w in db.query(WorkoutLog).order_by(WorkoutLog.id)],
+        "meals": [
+            m.as_dict()
+            for m in db.query(Meal)
+            .filter(Meal.user_id == uid)
+            .order_by(Meal.id)
+        ],
+        "workout_logs": [
+            w.as_dict()
+            for w in db.query(WorkoutLog)
+            .filter(WorkoutLog.user_id == uid)
+            .order_by(WorkoutLog.id)
+        ],
         "steps": {r.date.isoformat(): r.steps for r in daily},
         "water": {r.date.isoformat(): r.water_ml for r in daily},
-        "weight": [w.as_dict() for w in db.query(WeightEntry).order_by(WeightEntry.date)],
-        "sleep": [s.as_dict() for s in db.query(SleepEntry).order_by(SleepEntry.date)],
-        "vitals": [v.as_dict() for v in db.query(Vital).order_by(Vital.date)],
-        "habits": [h.as_dict() for h in db.query(Habit).order_by(Habit.id)],
+        "weight": [
+            w.as_dict()
+            for w in db.query(WeightEntry)
+            .filter(WeightEntry.user_id == uid)
+            .order_by(WeightEntry.date)
+        ],
+        "sleep": [
+            s.as_dict()
+            for s in db.query(SleepEntry)
+            .filter(SleepEntry.user_id == uid)
+            .order_by(SleepEntry.date)
+        ],
+        "vitals": [
+            v.as_dict()
+            for v in db.query(Vital)
+            .filter(Vital.user_id == uid)
+            .order_by(Vital.date)
+        ],
+        "habits": [
+            h.as_dict()
+            for h in db.query(Habit)
+            .filter(Habit.user_id == uid)
+            .order_by(Habit.id)
+        ],
         "routine": dict(routine),
     }
 
 
-@router.delete("/api/reset")
-def reset(db: Session = Depends(get_db)):
-    """Delete everything and restore the default profile & habits."""
-    reset_data(db)
+@router.delete("/api/reset", dependencies=[AUTH])
+def reset(
+    db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Delete this user's data and restore the default profile & habits."""
+    reset_user_data(db, user)
     return {"ok": True}
 
 

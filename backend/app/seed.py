@@ -1,8 +1,19 @@
-"""Default data inserted on first run (and after a data reset)."""
+"""Per-user default data: seeded on register, restored after a reset."""
 
 from sqlalchemy.orm import Session
 
-from app.models import DailyLog, Habit, Meal, Profile, RoutineCheck, SleepEntry, Vital, WeightEntry, WorkoutLog
+from app.models import (
+    DailyLog,
+    Habit,
+    Meal,
+    Profile,
+    RoutineCheck,
+    SleepEntry,
+    User,
+    Vital,
+    WeightEntry,
+    WorkoutLog,
+)
 
 DEFAULT_PROFILE = {
     "gender": "male",
@@ -28,7 +39,7 @@ DEFAULT_HABITS = [
 ]
 
 # child tables first, then parents
-ALL_MODELS = (
+USER_TABLES = (
     RoutineCheck,
     Meal,
     WorkoutLog,
@@ -41,19 +52,21 @@ ALL_MODELS = (
 )
 
 
-def seed_defaults(db: Session) -> None:
-    """Insert profile + default habits only when they don't exist yet."""
-    if db.query(Profile).first() is None:
-        db.add(Profile(**DEFAULT_PROFILE))
-    if db.query(Habit).first() is None:
+def seed_user_defaults(db: Session, user: User) -> None:
+    """Insert the profile row + 8 default habits for a brand-new account."""
+    if db.query(Profile).filter(Profile.user_id == user.id).first() is None:
+        db.add(Profile(user_id=user.id, **DEFAULT_PROFILE))
+    if db.query(Habit).filter(Habit.user_id == user.id).first() is None:
         for name in DEFAULT_HABITS:
-            db.add(Habit(name=name))
+            db.add(Habit(user_id=user.id, name=name))
     db.commit()
 
 
-def reset_data(db: Session) -> None:
-    """Wipe every table and start fresh with the defaults."""
-    for model in ALL_MODELS:
-        db.query(model).delete(synchronize_session=False)
+def reset_user_data(db: Session, user: User) -> None:
+    """Wipe one user's data and restore defaults (other users untouched)."""
+    for model in USER_TABLES:
+        db.query(model).filter(model.user_id == user.id).delete(
+            synchronize_session=False
+        )
     db.commit()
-    seed_defaults(db)
+    seed_user_defaults(db, user)

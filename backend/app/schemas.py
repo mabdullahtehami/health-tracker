@@ -4,8 +4,43 @@ FastAPI uses these to validate and parse the JSON the frontend sends.
 """
 
 import datetime
+import re
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
+class RegisterIn(BaseModel):
+    """New account: email + password (min 6 chars)."""
+
+    email: str
+    password: str
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if not EMAIL_RE.match(value):
+            raise ValueError("Invalid email address")
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def _strong_enough(cls, value: str) -> str:
+        if len(value) < 6:
+            raise ValueError("Password must be at least 6 characters")
+        return value
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+    @field_validator("email")
+    @classmethod
+    def _normalize(cls, value: str) -> str:
+        return value.strip().lower()
 
 
 class ProfileIn(BaseModel):

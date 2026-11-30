@@ -7,29 +7,39 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import SleepEntry, WorkoutLog
+from app.models import SleepEntry, User, WorkoutLog
 from app.schemas import SleepIn
+from app.security import get_current_user
 from app.services.scores import readiness
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.get("/api/sleep")
-def list_sleep(days: int = 14, db: Session = Depends(get_db)):
+def list_sleep(
+    days: int = 14,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     cutoff = date.today() - timedelta(days=days - 1)
     entries = (
         db.query(SleepEntry)
-        .filter(SleepEntry.date >= cutoff)
+        .filter(SleepEntry.user_id == user.id, SleepEntry.date >= cutoff)
         .order_by(SleepEntry.date)
         .all()
     )
 
     # readiness = last night + yesterday's training load
-    last_sleep = db.query(SleepEntry).order_by(SleepEntry.date.desc()).first()
+    last_sleep = (
+        db.query(SleepEntry)
+        .filter(SleepEntry.user_id == user.id)
+        .order_by(SleepEntry.date.desc())
+        .first()
+    )
     yesterday = date.today() - timedelta(days=1)
     yesterday_minutes = int(
         db.query(func.sum(WorkoutLog.minutes))
-        .filter(WorkoutLog.date == yesterday)
+        .filter(WorkoutLog.user_id == user.id, WorkoutLog.date == yesterday)
         .scalar()
         or 0
     )
@@ -42,11 +52,22 @@ def list_sleep(days: int = 14, db: Session = Depends(get_db)):
 
 
 @router.post("/api/sleep")
-def add_sleep(payload: SleepIn, db: Session = Depends(get_db)):
+def add_sleep(
+    payload: SleepIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     # one row per night: replace any existing entry for that date
-    db.query(SleepEntry).filter(SleepEntry.date == payload.date).delete()
+    (
+        db.query(SleepEntry)
+        .filter(SleepEntry.user_id == user.id, SleepEntry.date == payload.date)
+        .delete()
+    )
     entry = SleepEntry(
-        date=payload.date, hours=payload.hours, quality=payload.quality
+        user_id=user.id,
+        date=payload.date,
+        hours=payload.hours,
+        quality=payload.quality,
     )
     db.add(entry)
     db.commit()
@@ -55,8 +76,16 @@ def add_sleep(payload: SleepIn, db: Session = Depends(get_db)):
 
 
 @router.delete("/api/sleep/{entry_id}")
-def delete_sleep(entry_id: int, db: Session = Depends(get_db)):
-    entry = db.query(SleepEntry).filter(SleepEntry.id == entry_id).first()
+def delete_sleep(
+    entry_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    entry = (
+        db.query(SleepEntry)
+        .filter(SleepEntry.id == entry_id, SleepEntry.user_id == user.id)
+        .first()
+    )
     if entry is None:
         raise HTTPException(404, "Sleep entry not found")
     db.delete(entry)
