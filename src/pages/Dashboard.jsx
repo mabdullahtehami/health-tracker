@@ -27,6 +27,7 @@ import Ring from '../components/Ring.jsx'
 import CountUp from '../components/CountUp.jsx'
 import WatchWidget from '../components/WatchWidget.jsx'
 import Empty from '../components/Empty.jsx'
+import SensorTracker from '../components/SensorTracker.jsx'
 
 const chartTip = {
   contentStyle: {
@@ -176,6 +177,17 @@ export default function Dashboard() {
           value={data.weight ? `${data.weight} kg` : '—'}
           sub={data.weight ? 'Log more in Progress' : 'Set in Progress page'}
         />
+      </div>
+
+      {/* ---- automatic motion-sensor tracking ---- */}
+      <div className="section">
+        <div className="card">
+          <div className="card-title">Automatic step tracking</div>
+          <div className="card-sub">
+            Counts your steps from the phone's motion sensor — no manual entry
+          </div>
+          <SensorTracker compact onChanged={load} />
+        </div>
       </div>
 
       {/* ---- charts ---- */}

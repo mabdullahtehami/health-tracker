@@ -19,6 +19,7 @@ import { api, shortDay, today } from '../api.js'
 import StatCard from '../components/StatCard.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
 import { useToast } from '../components/Toast.jsx'
+import SensorTracker from '../components/SensorTracker.jsx'
 
 const QUICK = [500, 1000, 2000]
 
@@ -89,6 +90,31 @@ export default function Steps() {
             <span>steps this week</span>
           </div>
         </div>
+      </div>
+
+      {/* ---- sensor vs manual breakdown ---- */}
+      {t.sensor_steps > 0 && (
+        <div className="section">
+          <div className="notice">
+            👟 <b>{t.sensor_steps.toLocaleString()} steps</b> counted
+            automatically by your phone's motion sensor
+            {t.steps - t.sensor_steps > 0
+              ? `, plus ${(
+                  t.steps - t.sensor_steps
+                ).toLocaleString()} entered manually`
+              : ''}
+            .
+          </div>
+        </div>
+      )}
+
+      {/* ---- automatic sensor tracking ---- */}
+      <div className="section card">
+        <div className="card-title">Automatic tracking (motion sensor)</div>
+        <div className="card-sub">
+          Your phone counts steps by itself — walk with the app open
+        </div>
+        <SensorTracker onChanged={load} />
       </div>
 
       {/* ---- goal progress ---- */}

@@ -13,6 +13,7 @@ from app.models import (
     Meal,
     Profile,
     RoutineCheck,
+    SensorLog,
     SleepEntry,
     User,
     Vital,
@@ -93,7 +94,14 @@ def summary(
         .filter(DailyLog.user_id == uid, DailyLog.date == day)
         .first()
     )
-    steps = day_log.steps if day_log else 0
+    # manual entry + automatic motion-sensor count
+    sensor_row = (
+        db.query(SensorLog)
+        .filter(SensorLog.user_id == uid, SensorLog.date == day)
+        .first()
+    )
+    sensor_today = sensor_row.steps if sensor_row else 0
+    steps = (day_log.steps if day_log else 0) + sensor_today
     water_ml = day_log.water_ml if day_log else 0
     step_info = steps_metrics(steps, weight)
 
@@ -119,12 +127,18 @@ def summary(
         .filter(DailyLog.user_id == uid, DailyLog.date.between(start, day))
         .all()
     }
+    sensor_week = {
+        r.date: r.steps
+        for r in db.query(SensorLog)
+        .filter(SensorLog.user_id == uid, SensorLog.date.between(start, day))
+        .all()
+    }
 
     week = []
     for i in range(7):
         d = start + timedelta(days=i)
         row = daily_logs.get(d)
-        day_steps = row.steps if row else 0
+        day_steps = (row.steps if row else 0) + sensor_week.get(d, 0)
         s_info = steps_metrics(day_steps, weight)
         week.append({
             "date": d.isoformat(),
@@ -186,6 +200,7 @@ def summary(
             "fat_g": macros["fat_g"],
         },
         "weight": last_weight.weight if last_weight else None,
+        "sensor_steps": sensor_today,
         "week": week,
         "today": {
             "date": day.isoformat(),

@@ -131,6 +131,22 @@ class DailyLog(Base):
     water_ml = Column(Integer, default=0, nullable=False)
 
 
+class SensorLog(Base):
+    """Steps counted automatically by the phone's motion sensor.
+
+    Kept apart from `daily_logs.steps` (manual entry) so the two sources
+    never overwrite each other — the API adds them together for display.
+    """
+
+    __tablename__ = "sensor_logs"
+
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True,
+    )
+    date = Column(Date, primary_key=True)
+    steps = Column(Integer, default=0, nullable=False)
+
+
 class WeightEntry(Base):
     """A weight measurement."""
 

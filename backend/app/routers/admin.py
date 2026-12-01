@@ -13,6 +13,7 @@ from app.models import (
     Meal,
     Profile,
     RoutineCheck,
+    SensorLog,
     SleepEntry,
     User,
     Vital,
@@ -66,6 +67,10 @@ def export_data(db: Session = Depends(get_db), user: User = Depends(get_current_
             .order_by(WorkoutLog.id)
         ],
         "steps": {r.date.isoformat(): r.steps for r in daily},
+        "sensor_steps": {
+            r.date.isoformat(): r.steps
+            for r in db.query(SensorLog).filter(SensorLog.user_id == uid)
+        },
         "water": {r.date.isoformat(): r.water_ml for r in daily},
         "weight": [
             w.as_dict()
