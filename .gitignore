@@ -21,3 +21,6 @@ backend/data/db.json
 # misc
 .DS_Store
 *.log
+
+.vercel
+.env*
