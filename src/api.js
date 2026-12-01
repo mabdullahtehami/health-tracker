@@ -4,6 +4,9 @@
 const BASE = import.meta.env.VITE_API_URL || '/api'
 
 export const TOKEN_KEY = 'fitpulse_token'
+/* 'user' = signed-in account, 'guest' = anonymous session (the default) */
+export const ACCOUNT_KEY = 'fitpulse_account'
+export const EMAIL_KEY = 'fitpulse_email'
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY)
@@ -14,10 +17,27 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY)
 }
 
+export function getAccount() {
+  return localStorage.getItem(ACCOUNT_KEY) || 'guest'
+}
+
+export function setAccount(kind, email = '') {
+  localStorage.setItem(ACCOUNT_KEY, kind)
+  if (email) localStorage.setItem(EMAIL_KEY, email)
+  else localStorage.removeItem(EMAIL_KEY)
+}
+
+export function getEmail() {
+  return localStorage.getItem(EMAIL_KEY) || ''
+}
+
 export function logout() {
   localStorage.removeItem(TOKEN_KEY)
-  // full reload so every page sheds its cached data
-  window.location.href = '/login'
+  localStorage.removeItem(ACCOUNT_KEY)
+  localStorage.removeItem(EMAIL_KEY)
+  // full reload so every page sheds its cached data — the app recreates a
+  // fresh guest session on the way back in
+  window.location.href = '/'
 }
 
 async function request(path, options = {}) {
@@ -27,8 +47,11 @@ async function request(path, options = {}) {
 
   const res = await fetch(`${BASE}${path}`, { headers, ...options })
   if (res.status === 401 && !path.startsWith('/auth/')) {
-    // token expired or invalid → force re-login
-    logout()
+    // token expired or invalid → drop it and start over
+    const wasSignedIn = getAccount() === 'user'
+    setToken(null)
+    setAccount('guest')
+    window.location.href = wasSignedIn ? '/login?expired=1' : '/'
     throw new Error('Session expired — please log in again')
   }
   if (!res.ok) {

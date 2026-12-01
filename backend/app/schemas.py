@@ -12,10 +12,15 @@ EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 
 class RegisterIn(BaseModel):
-    """New account: email + password (min 6 chars)."""
+    """New account: email + password (min 6 chars).
+
+    `migrate_token` is the visitor's optional guest session — its data is
+    moved into the new account so nothing logged anonymously is lost.
+    """
 
     email: str
     password: str
+    migrate_token: str | None = None
 
     @field_validator("email")
     @classmethod

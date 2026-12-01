@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -105,5 +106,12 @@ def reset(
 
 @router.get("/api/health")
 @router.get("/health")
-def health():
-    return {"status": "ok"}
+def health(db: Session = Depends(get_db)):
+    """Liveness probe — also says whether the database answers, so a wrong
+    DATABASE_URL is visible at a glance instead of failing every request."""
+    try:
+        db.execute(text("SELECT 1"))
+        database = "ok"
+    except Exception:
+        database = "unavailable"
+    return {"status": "ok", "database": database}

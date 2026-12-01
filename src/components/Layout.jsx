@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -13,9 +13,11 @@ import {
   Menu,
   X,
   LogOut,
+  LogIn,
+  UserRound,
   HeartPulse as Logo,
 } from 'lucide-react'
-import { logout } from '../api.js'
+import { getEmail, getAccount, logout } from '../api.js'
 
 const links = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -30,6 +32,8 @@ const links = [
 ]
 
 function SidebarContent({ onNavigate }) {
+  const isUser = getAccount() === 'user'
+
   return (
     <div className="sidebar-content">
       <div className="brand">
@@ -59,10 +63,17 @@ function SidebarContent({ onNavigate }) {
       <div className="sidebar-footer">
         <p>Simple. Free. Effective.</p>
         <small>Health Tracker & Diet Planner</small>
-        <button className="logout-btn" onClick={logout} type="button">
-          <LogOut size={15} />
-          <span>Log out</span>
-        </button>
+        {isUser ? (
+          <button className="logout-btn" onClick={logout} type="button">
+            <LogOut size={15} />
+            <span>Log out</span>
+          </button>
+        ) : (
+          <Link className="logout-btn" to="/login">
+            <LogIn size={15} />
+            <span>Log in / Sign up</span>
+          </Link>
+        )}
       </div>
     </div>
   )
@@ -71,6 +82,7 @@ function SidebarContent({ onNavigate }) {
 export default function Layout() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
+  const isUser = getAccount() === 'user'
   const current =
     links.find((l) => l.to === location.pathname) || links[0]
 
@@ -105,6 +117,27 @@ export default function Layout() {
                 day: 'numeric',
               })}
             </p>
+          </div>
+
+          {/* corner: sign in whenever you like — the app works without it */}
+          <div className="topbar-actions">
+            {isUser ? (
+              <span className="account-chip" title={getEmail()}>
+                <UserRound size={14} />
+                <span>{getEmail()}</span>
+              </span>
+            ) : (
+              <Link to="/login" className="btn ghost small">
+                <LogIn size={15} />
+                <span>Log in</span>
+              </Link>
+            )}
+            {isUser && (
+              <button className="btn ghost small" onClick={logout} type="button">
+                <LogOut size={15} />
+                <span>Log out</span>
+              </button>
+            )}
           </div>
         </header>
 

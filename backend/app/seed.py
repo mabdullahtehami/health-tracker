@@ -51,15 +51,38 @@ USER_TABLES = (
     Profile,
 )
 
+# anonymous sessions live at this address so register() can recognise them
+GUEST_EMAIL_SUFFIX = "@guest.local"
+
 
 def seed_user_defaults(db: Session, user: User) -> None:
-    """Insert the profile row + 8 default habits for a brand-new account."""
+    """Insert the profile row + 8 default habits for a brand-new account.
+
+    Never commits — the caller owns the transaction, so seeding can be part
+    of the same commit as everything else in the request.
+    """
     if db.query(Profile).filter(Profile.user_id == user.id).first() is None:
         db.add(Profile(user_id=user.id, **DEFAULT_PROFILE))
     if db.query(Habit).filter(Habit.user_id == user.id).first() is None:
         for name in DEFAULT_HABITS:
             db.add(Habit(user_id=user.id, name=name))
-    db.commit()
+
+
+def transfer_user_data(db: Session, from_user_id: int, to_user_id: int) -> None:
+    """Move every row owned by `from_user_id` onto `to_user_id`.
+
+    Used when a guest session creates a real account: whatever was logged
+    while browsing anonymously becomes the new account's data. The
+    destination must still be empty (register calls this *before* seeding
+    defaults). Never commits — the caller owns the transaction.
+    """
+    for model in USER_TABLES:
+        db.query(model).filter(model.user_id == from_user_id).update(
+            {"user_id": to_user_id}, synchronize_session=False
+        )
+    db.query(User).filter(User.id == from_user_id).delete(
+        synchronize_session=False
+    )
 
 
 def reset_user_data(db: Session, user: User) -> None:
@@ -68,5 +91,5 @@ def reset_user_data(db: Session, user: User) -> None:
         db.query(model).filter(model.user_id == user.id).delete(
             synchronize_session=False
         )
-    db.commit()
     seed_user_defaults(db, user)
+    db.commit()

@@ -54,6 +54,15 @@ def create_token(user_id: int) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
 
+def read_token(token: str) -> int | None:
+    """Decode a JWT → its user id, or None when it is invalid/expired."""
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        return int(payload.get("sub", 0))
+    except (jwt.PyJWTError, TypeError, ValueError):
+        return None
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
@@ -65,10 +74,8 @@ def get_current_user(
             detail="Not logged in",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    try:
-        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=["HS256"])
-        user_id = int(payload.get("sub", 0))
-    except jwt.PyJWTError:
+    user_id = read_token(credentials.credentials)
+    if user_id is None:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     user = db.get(User, user_id)
