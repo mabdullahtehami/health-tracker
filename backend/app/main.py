@@ -9,8 +9,9 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import Base, engine
 from app.routers import (
@@ -29,12 +30,31 @@ from app.routers import (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Create tables on startup (defaults are seeded per-user on register)."""
-    Base.metadata.create_all(bind=engine)
+    """Create tables on startup (defaults are seeded per-user on register).
+
+    A database that is unreachable must not take the whole server down —
+    requests then fail with a clear 503 instead of crashing every call.
+    """
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:  # noqa: BLE001 — logged, surfaced per-request
+        print(f"[startup] could not create tables: {exc}")
     yield
 
 
 app = FastAPI(title="FitPulse API", version="2.0.0", lifespan=lifespan)
+
+
+@app.exception_handler(SQLAlchemyError)
+async def _database_unavailable(_request, _exc: SQLAlchemyError):
+    """Dead database → one clear message everywhere, never a bare 500."""
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": "Database unavailable — check DATABASE_URL on the server and try again"
+        },
+    )
+
 
 app.add_middleware(
     CORSMiddleware,

@@ -5,7 +5,13 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import DATABASE_URL
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+# connect_timeout: a wrong/unreachable DATABASE_URL (e.g. localhost on
+# Vercel) must fail fast instead of hanging the whole serverless function.
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    connect_args={"connect_timeout": 8} if DATABASE_URL.startswith(("postgresql", "postgres")) else {},
+)
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
