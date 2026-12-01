@@ -7,27 +7,28 @@
    own sensor is the reliable, dependency-free route for a web app. */
 
 import { api, today } from './api.js'
+import { createDetector } from './stepDetector.js'
 
 const ENABLED_KEY = 'fitpulse_sensor_enabled'
 const SYNC_KEY = 'fitpulse_sensor_sync' // { date, session, synced }
 
-/* Step detection tuning */
-const SMOOTHING = 0.2 // low-pass factor for the gravity baseline
-const STEP_THRESHOLD = 1.05 // m/s² deviation that counts as a step
-const RELEASE_RATIO = 0.55 // must fall below this × threshold to re-arm
-const MIN_STEP_MS = 260 // human cadence floor — kills jitter/shake
-
 let listener = null
 let running = false
 let permission = 'unknown' // unknown | granted | denied | unsupported
-let baseline = 9.81
-let armed = true
-let lastStepAt = 0
 let session = 0 // steps counted since the app opened
 let synced = 0 // of `session`, how many the server already has
 let serverBase = 0 // sensor steps already stored on the server
 let timer = null
 let onTick = null // UI callback: ({ total, session, running, permission })
+
+/* The actual step logic lives in stepDetector.js (rhythm-confirmed), so a
+   phone merely being handled does not fabricate steps. */
+const detector = createDetector((n) => {
+  session += n
+  saveSync()
+  emit()
+  if (session - synced >= 25) flush() // batch: fewer API calls
+})
 
 function loadSync() {
   try {
@@ -110,24 +111,7 @@ function handleMotion(event) {
   if (!a || a.x == null) return
 
   const mag = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
-  if (!isFinite(mag) || mag > 60) return // device being swung wildly — ignore
-
-  // gravity baseline follows slow movement; the difference is step impact
-  baseline = baseline + SMOOTHING * (mag - baseline)
-  const dynamic = mag - baseline
-
-  const now = performance.now()
-
-  if (dynamic > STEP_THRESHOLD && armed && now - lastStepAt >= MIN_STEP_MS) {
-    lastStepAt = now
-    armed = false
-    session += 1
-    saveSync()
-    emit()
-    if (session - synced >= 25) flush() // batch: fewer API calls
-  } else if (dynamic < STEP_THRESHOLD * RELEASE_RATIO) {
-    armed = true // signal settled — ready for the next impact
-  }
+  detector.feed(mag, performance.now())
 }
 
 export async function start(callback) {
@@ -157,6 +141,7 @@ export async function start(callback) {
   }
 
   listener = handleMotion
+  detector.reset() // fresh rhythm state for this tracking session
   window.addEventListener('devicemotion', listener)
   window.addEventListener('pagehide', flush)
   document.addEventListener('visibilitychange', onVisibility)
